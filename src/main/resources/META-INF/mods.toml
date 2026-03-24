@@ -1,0 +1,26 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+
+[[mods]]
+modId="modlistmod"
+version="${file.jarVersion}"
+displayName="Mod List Manager"
+description='''
+Export and compare your mod lists.
+Share with friends to see what mods you're each missing.
+'''
+
+[[dependencies.modlistmod]]
+    modId="forge"
+    mandatory=true
+    versionRange="[47,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.modlistmod]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="[1.20.1,1.21)"
+    ordering="NONE"
+    side="BOTH"
