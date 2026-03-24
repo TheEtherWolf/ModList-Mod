@@ -42,9 +42,9 @@ public class ModListMod {
                 int x = screen.width / 2 + 104;
                 int y = screen.height / 4 + 72;
                 event.addListener(Button.builder(
-                    Component.literal("Mod List"),
+                    Component.literal("Mod Matcher"),
                     btn -> Minecraft.getInstance().setScreen(new ModListScreen(screen))
-                ).pos(x, y).size(70, 20).build());
+                ).pos(x, y).size(80, 20).build());
             }
         }
     }

@@ -1,14 +1,15 @@
 modLoader="javafml"
 loaderVersion="[47,)"
 license="MIT"
+authors="Ether"
 
 [[mods]]
 modId="modlistmod"
 version="${file.jarVersion}"
-displayName="Mod List Manager"
+displayName="Mod Matcher"
 description='''
-Export and compare your mod lists.
-Share with friends to see what mods you're each missing.
+Share and compare mod lists with friends.
+Export to clipboard, import, see what you're missing, and download from Modrinth.
 '''
 
 [[dependencies.modlistmod]]
@@ -16,11 +17,11 @@ Share with friends to see what mods you're each missing.
     mandatory=true
     versionRange="[47,)"
     ordering="NONE"
-    side="BOTH"
+    side="CLIENT"
 
 [[dependencies.modlistmod]]
     modId="minecraft"
     mandatory=true
     versionRange="[1.20.1,1.21)"
     ordering="NONE"
-    side="BOTH"
+    side="CLIENT"

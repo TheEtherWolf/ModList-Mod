@@ -3,6 +3,7 @@ package com.wolfdrago.modlist.screen;
 import com.wolfdrago.modlist.ModListComparer;
 import com.wolfdrago.modlist.ModListExporter;
 import com.wolfdrago.modlist.ModListMod;
+import com.wolfdrago.modlist.ModMatcherCodec;
 import javax.annotation.Nonnull;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -24,7 +25,7 @@ public class ModListScreen extends Screen {
     private int statusColor = 0xFFFFFF;
 
     public ModListScreen(Screen parent) {
-        super(Component.literal("Mod List Manager"));
+        super(Component.literal("Mod Matcher"));
         this.parent = parent;
     }
 
@@ -32,10 +33,22 @@ public class ModListScreen extends Screen {
     protected void init() {
         super.init();
         int cx = width / 2;
-        int startY = height / 2 - 60;
+        int startY = 50;
 
-        // Export button
-        addRenderableWidget(Button.builder(Component.literal("Export My Mod List"), btn -> {
+        // === EXPORT SECTION ===
+        addRenderableWidget(Button.builder(Component.literal("Export to Clipboard"), btn -> {
+            try {
+                String msg = ModListExporter.exportToClipboard();
+                statusText = msg + " - share this code with your friend!";
+                statusColor = 0x55FF55;
+            } catch (Exception e) {
+                statusText = "Export failed: " + e.getMessage();
+                statusColor = 0xFF5555;
+                ModListMod.LOGGER.error("Failed to export to clipboard", e);
+            }
+        }).pos(cx - 100, startY).size(200, 20).build());
+
+        addRenderableWidget(Button.builder(Component.literal("Export to File"), btn -> {
             try {
                 Path dir = ModListExporter.getModListDir();
                 Path file = dir.resolve("my_mods.txt");
@@ -47,32 +60,51 @@ public class ModListScreen extends Screen {
                 statusColor = 0xFF5555;
                 ModListMod.LOGGER.error("Failed to export mod list", e);
             }
-        }).pos(cx - 100, startY).size(200, 20).build());
+        }).pos(cx - 100, startY + 24).size(200, 20).build());
 
-        // Open folder button
-        addRenderableWidget(Button.builder(Component.literal("Open Modlists Folder"), btn -> {
+        // === IMPORT SECTION ===
+        int importY = startY + 60;
+
+        addRenderableWidget(Button.builder(Component.literal("Import from Clipboard"), btn -> {
             try {
-                Path dir = ModListExporter.getModListDir();
-                Util.getPlatform().openUri(dir.toUri());
-            } catch (Exception e) {
-                statusText = "Could not open folder: " + e.getMessage();
-                statusColor = 0xFF5555;
-            }
-        }).pos(cx - 100, startY + 26).size(200, 20).build());
+                List<ModMatcherCodec.ModEntry> theirMods = ModListExporter.importFromClipboard();
+                List<ModMatcherCodec.ModEntry> yourMods = ModListExporter.getModEntries();
+                ModListComparer.EnhancedCompareResult result = ModListComparer.compareEntries(yourMods, theirMods);
 
-        // Filename input
-        filenameBox = new EditBox(font, cx - 100, startY + 62, 200, 20, Component.literal("Filename"));
+                Path dir = ModListExporter.getModListDir();
+                ModListComparer.writeEnhancedResult(result, dir.resolve("comparison_result.txt"));
+
+                Minecraft.getInstance().setScreen(new CompareResultScreen(this, result));
+            } catch (IllegalArgumentException e) {
+                statusText = e.getMessage();
+                statusColor = 0xFFAA00;
+            } catch (Exception e) {
+                statusText = "Import failed: " + e.getMessage();
+                statusColor = 0xFF5555;
+                ModListMod.LOGGER.error("Failed to import from clipboard", e);
+            }
+        }).pos(cx - 100, importY).size(200, 20).build());
+
+        // File import section
+        filenameBox = new EditBox(font, cx - 100, importY + 38, 200, 20, Component.literal("Filename"));
         filenameBox.setMaxLength(128);
-        filenameBox.setHint(Component.literal("filename (e.g. friends_mods.txt)"));
+        filenameBox.setHint(Component.literal("filename (e.g. friends_mods)"));
         addRenderableWidget(filenameBox);
 
-        // Import & Compare button
-        addRenderableWidget(Button.builder(Component.literal("Import & Compare"), btn -> {
+        addRenderableWidget(Button.builder(Component.literal("Import from File"), btn -> {
             String filename = filenameBox.getValue().trim();
             if (filename.isEmpty()) {
                 statusText = "Enter a filename first!";
                 statusColor = 0xFFAA00;
                 return;
+            }
+            if (filename.contains("..") || filename.contains("/") || filename.contains("\\")) {
+                statusText = "Invalid filename!";
+                statusColor = 0xFF5555;
+                return;
+            }
+            if (!filename.endsWith(".txt")) {
+                filename = filename + ".txt";
             }
             try {
                 Path dir = ModListExporter.getModListDir();
@@ -87,35 +119,46 @@ public class ModListScreen extends Screen {
                 List<String> yourMods = ModListExporter.getCurrentModNames();
                 ModListComparer.CompareResult result = ModListComparer.compare(yourMods, theirMods);
 
-                // Save comparison result
                 Path resultFile = dir.resolve("comparison_result.txt");
                 ModListComparer.writeCompareResult(result, resultFile);
 
-                Minecraft.getInstance().setScreen(new CompareResultScreen(this, result));
+                Minecraft.getInstance().setScreen(new LegacyCompareResultScreen(this, result));
             } catch (Exception e) {
                 statusText = "Compare failed: " + e.getMessage();
                 statusColor = 0xFF5555;
                 ModListMod.LOGGER.error("Failed to compare mod lists", e);
             }
-        }).pos(cx - 100, startY + 88).size(200, 20).build());
+        }).pos(cx - 100, importY + 62).size(200, 20).build());
 
-        // Back button
+        // === UTILITY SECTION ===
+        int utilY = importY + 96;
+
+        addRenderableWidget(Button.builder(Component.literal("Open Modlists Folder"), btn -> {
+            try {
+                Path dir = ModListExporter.getModListDir();
+                Util.getPlatform().openUri(dir.toUri());
+            } catch (Exception e) {
+                statusText = "Could not open folder: " + e.getMessage();
+                statusColor = 0xFF5555;
+            }
+        }).pos(cx - 100, utilY).size(200, 20).build());
+
         addRenderableWidget(Button.builder(Component.literal("Back"), btn -> {
             Minecraft.getInstance().setScreen(parent);
-        }).pos(cx - 100, startY + 120).size(200, 20).build());
+        }).pos(cx - 100, utilY + 24).size(200, 20).build());
     }
 
     @Override
     public void render(@Nonnull GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         renderBackground(graphics);
         int cx = width / 2;
-        int startY = height / 2 - 60;
 
-        graphics.drawCenteredString(font, title, cx, startY - 20, 0xD8A0FF);
-        graphics.drawString(font, "Import a mod list file:", cx - 100, startY + 52, 0xAAAAAA);
+        graphics.drawCenteredString(font, title, cx, 30, 0xD8A0FF);
+        graphics.drawCenteredString(font, "--- Import & Compare ---", cx, 50 + 48, 0x888888);
+        graphics.drawString(font, "Or import from file:", cx - 100, 50 + 88, 0xAAAAAA);
 
         if (!statusText.isEmpty()) {
-            graphics.drawCenteredString(font, statusText, cx, height - 30, statusColor);
+            graphics.drawCenteredString(font, statusText, cx, height - 20, statusColor);
         }
 
         super.render(graphics, mouseX, mouseY, partialTick);
